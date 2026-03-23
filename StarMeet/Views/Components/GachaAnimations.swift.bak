@@ -1,0 +1,355 @@
+import SwiftUI
+
+// MARK: - 抽卡粒子效果视图
+struct GachaParticleView: View {
+    @State private var particles: [GachaParticle] = []
+    @State private var isAnimating = false
+    
+    var body: some View {
+        ZStack {
+            ForEach(particles) { particle in
+                Circle()
+                    .fill(particle.color)
+                    .frame(width: particle.size, height: particle.size)
+                    .offset(x: particle.x, y: particle.y)
+                    .opacity(particle.opacity)
+            }
+        }
+        .onAppear {
+            startParticleAnimation()
+        }
+    }
+    
+    private func startParticleAnimation() {
+        isAnimating = true
+        let colors: [Color] = [
+            .yellow, .orange, .pink, .purple, .blue, .cyan, .white
+        ]
+        
+        // 创建粒子
+        for i in 0..<50 {
+            particles.append(GachaParticle(
+                id: i,
+                x: CGFloat.random(in: -200...200),
+                y: CGFloat.random(in: -300...300),
+                size: CGFloat.random(in: 3...10),
+                color: colors.randomElement() ?? .yellow,
+                opacity: Double.random(in: 0.5...1.0)
+            ))
+        }
+        
+        // 动画
+        withAnimation(.easeOut(duration: 2.0)) {
+            for i in 0..<particles.count {
+                particles[i].x = CGFloat.random(in: -300...300)
+                particles[i].y = CGFloat.random(in: -500...(-100))
+                particles[i].opacity = 0
+            }
+        }
+    }
+}
+
+struct GachaParticle: Identifiable {
+    let id: Int
+    var x: CGFloat
+    var y: CGFloat
+    var size: CGFloat
+    var color: Color
+    var opacity: Double
+}
+
+// MARK: - 传说光辉动画 (SSR专用)
+struct SSRLightRays: View {
+    @State private var rays: [SSRRay] = []
+    @State private var isAnimating = false
+    
+    var body: some View {
+        ZStack {
+            ForEach(rays) { ray in
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.8), .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: ray.width, height: 300)
+                    .offset(x: ray.x, y: ray.y)
+                    .rotationEffect(.degrees(ray.rotation))
+                    .opacity(ray.opacity)
+            }
+        }
+        .onAppear {
+            startRaysAnimation()
+        }
+    }
+    
+    private func startRaysAnimation() {
+        // 创建光线
+        for i in 0..<12 {
+            rays.append(SSRRay(
+                id: i,
+                x: 0,
+                y: 0,
+                width: 2 + Double.random(in: 1...4),
+                rotation: Double(i) * 30,
+                opacity: 0
+            ))
+        }
+        
+        // 动画 - 旋转光线
+        withAnimation(.linear(duration: 3).repeatForever(autoreverses: false)) {
+            isAnimating = true
+            for i in 0..<rays.count {
+                rays[i].opacity = Double.random(in: 0.3...0.8)
+            }
+        }
+        
+        // 脉冲效果
+        for i in 0..<rays.count {
+            withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true).delay(Double(i) * 0.1)) {
+                rays[i].opacity = Double.random(in: 0.5...1.0)
+            }
+        }
+    }
+}
+
+struct SSRRay: Identifiable {
+    let id: Int
+    var x: CGFloat
+    var y: CGFloat
+    var width: Double
+    var rotation: Double
+    var opacity: Double
+}
+
+// MARK: - 卡牌翻转动画
+struct CardFlipView<Content: View>: View {
+    let content: Content
+    let isFlipped: Bool
+    let onFlipComplete: () -> Void
+    
+    @State private var rotation: Double = 0
+    @State private var showFront = false
+    
+    init(isFlipped: Bool, @ViewBuilder content: () -> Content, onFlipComplete: @escaping () -> Void) {
+        self.content = content()
+        self.isFlipped = isFlipped
+        self.onFlipComplete = onFlipComplete
+    }
+    
+    var body: some View {
+        ZStack {
+            if showFront {
+                content
+            } else {
+                // 卡牌背面
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(
+                        LinearGradient(
+                            colors: [DesignSystem.Colors.primary, .purple],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .shadow(color: DesignSystem.Colors.primary.opacity(0.5), radius: 10, x: 0, y: 5)
+            }
+        }
+        .rotation3DEffect(.degrees(rotation), axis: (x: 0, y: 1, z: 0))
+        .onChange(of: isFlipped) { _, newValue in
+            if newValue {
+                withAnimation(.easeInOut(duration: 0.6)) {
+                    rotation = 180
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    showFront = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    onFlipComplete()
+                }
+            }
+        }
+        .onAppear {
+            if isFlipped {
+                rotation = 180
+                showFront = true
+            }
+        }
+    }
+}
+
+// MARK: - 星级飘动动画
+struct StarBurstAnimation: View {
+    let rarity: GachaRarity
+    @State private var stars: [StarItem] = []
+    @State private var isAnimating = false
+    
+    var body: some View {
+        ZStack {
+            ForEach(stars) { star in
+                Image(systemName: "star.fill")
+                    .font(.system(size: star.size))
+                    .foregroundColor(starColor)
+                    .offset(x: star.x, y: star.y)
+                    .opacity(star.opacity)
+                    .scaleEffect(star.scale)
+            }
+        }
+        .onAppear {
+            if rarity == .SSR || rarity == .SR {
+                startAnimation()
+            }
+        }
+    }
+    
+    private var starColor: Color {
+        switch rarity {
+        case .SSR: return .yellow
+        case .SR: return .orange
+        default: return .gray
+        }
+    }
+    
+    private func startAnimation() {
+        isAnimating = true
+        let count = rarity == .SSR ? 20 : 12
+        
+        for i in 0..<count {
+            stars.append(StarItem(
+                id: i,
+                x: 0,
+                y: 0,
+                size: CGFloat.random(in: 10...24),
+                opacity: 1,
+                scale: 1
+            ))
+        }
+        
+        // 向外扩散动画
+        withAnimation(.easeOut(duration: 1.0)) {
+            for i in 0..<stars.count {
+                let angle = Double(i) * (360.0 / Double(stars.count))
+                let distance = CGFloat.random(in: 80...150)
+                stars[i].x = cos(angle * .pi / 180) * distance
+                stars[i].y = sin(angle * .pi / 180) * distance
+                stars[i].opacity = 0
+                stars[i].scale = 0.2
+            }
+        }
+    }
+}
+
+struct StarItem: Identifiable {
+    let id: Int
+    var x: CGFloat
+    var y: CGFloat
+    var size: CGFloat
+    var opacity: Double
+    var scale: CGFloat
+}
+
+// MARK: - 抽卡按钮震动效果
+struct GachaButtonShake: ViewModifier {
+    @State private var isShaking = false
+    
+    func body(content: Content) -> some View {
+        content
+            .offset(x: isShaking ? sin(3 * .pi) * 8 : 0)
+            .animation(.easeInOut(duration: 0.1), value: isShaking)
+            .onAppear {
+                // 快速震动序列
+                for i in 0..<6 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.05) {
+                        isShaking.toggle()
+                    }
+                }
+            }
+    }
+}
+
+extension View {
+    func gachaButtonShake() -> some View {
+        modifier(GachaButtonShake())
+    }
+}
+
+// MARK: - 光芒四射动画
+struct GlowBurst: View {
+    let isActive: Bool
+    @State private var glowOpacity: Double = 0
+    @State private var glowScale: CGFloat = 1
+    
+    var body: some View {
+        ZStack {
+            // 外层光芒
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [.white.opacity(0.8), .clear],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: 100
+                    )
+                )
+                .scaleEffect(glowScale)
+                .opacity(glowOpacity)
+            
+            // 内层光芒
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [.white, .clear],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: 50
+                    )
+                )
+                .scaleEffect(glowScale * 0.6)
+                .opacity(glowOpacity * 0.8)
+        }
+        .onAppear {
+            if isActive {
+                withAnimation(.easeOut(duration: 0.5)) {
+                    glowOpacity = 1
+                    glowScale = 2
+                }
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    glowScale = 2.5
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 抽卡Loading动画
+struct GachaLoadingAnimation: View {
+    @State private var isAnimating = false
+    @State private var rotation: Double = 0
+    
+    var body: some View {
+        ZStack {
+            // 外圈
+            Circle()
+                .stroke(DesignSystem.Colors.primary.opacity(0.3), lineWidth: 4)
+                .frame(width: 80, height: 80)
+            
+            // 旋转圈
+            Circle()
+                .trim(from: 0, to: 0.3)
+                .stroke(DesignSystem.Colors.primary, lineWidth: 4)
+                .frame(width: 80, height: 80)
+                .rotationEffect(.degrees(rotation))
+            
+            // 中心图标
+            Image(systemName: "star.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(DesignSystem.Colors.purpleGradient)
+        }
+        .onAppear {
+            withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) {
+                rotation = 360
+            }
+        }
+    }
+}

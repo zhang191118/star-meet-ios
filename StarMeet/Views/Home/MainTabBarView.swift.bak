@@ -1,0 +1,48 @@
+import SwiftUI
+
+struct MainTabBarView: View {
+    @State private var selectedTab = 0
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            // 消息首页
+            HomeView()
+                .tabItem {
+                    Label("消息", systemImage: selectedTab == 0 ? "message.fill" : "message")
+                }
+                .tag(0)
+
+            // 记忆页
+            MemoryView()
+                .tabItem {
+                    Label("记忆", systemImage: selectedTab == 1 ? "brain.head.profile.fill" : "brain.head.profile")
+                }
+                .tag(1)
+
+            // 抽卡页
+            GachaView()
+                .tabItem {
+                    Label("抽卡", systemImage: selectedTab == 2 ? "sparkles.rectangle.stack.fill" : "sparkles.rectangle.stack")
+                }
+                .tag(2)
+
+            // 角色列表页
+            CharacterListView()
+                .tabItem {
+                    Label("角色", systemImage: selectedTab == 3 ? "heart.fill" : "heart")
+                }
+                .tag(3)
+
+            // 个人中心 - 使用SettingsView代替ProfileView
+            SettingsView()
+                .tabItem {
+                    Label("我的", systemImage: selectedTab == 4 ? "person.fill" : "person")
+                }
+                .tag(4)
+        }
+        .accentColor(DesignSystem.Colors.primary)
+        .onChange(of: selectedTab) { _ in
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
+}

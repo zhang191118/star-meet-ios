@@ -1,0 +1,240 @@
+import SwiftUI
+
+// MARK: - 爱心飞出动画
+struct HeartFlyAnimation: View {
+    @State private var hearts: [HeartItem] = []
+    @State private var isAnimating = false
+
+    let onComplete: () -> Void
+
+    var body: some View {
+        ZStack {
+            ForEach(hearts) { heart in
+                Image(systemName: heart.icon)
+                    .font(.system(size: heart.size))
+                    .foregroundColor(heart.color)
+                    .opacity(heart.opacity)
+                    .offset(x: heart.x, y: heart.y)
+                    .scaleEffect(heart.scale)
+            }
+        }
+        .onAppear {
+            startAnimation()
+        }
+    }
+
+    private func startAnimation() {
+        isAnimating = true
+
+        for i in 0..<15 {
+            let heart = HeartItem(
+                id: i,
+                x: CGFloat.random(in: -100...100),
+                y: 0,
+                size: CGFloat.random(in: 20...40),
+                color: randomHeartColor(),
+                icon: randomHeartIcon(),
+                opacity: 1,
+                scale: 1
+            )
+            hearts.append(heart)
+        }
+
+        // 动画
+        withAnimation(.easeOut(duration: 2.0)) {
+            for i in 0..<hearts.count {
+                hearts[i].y = CGFloat.random(in: -400 ... -200)
+                hearts[i].x = CGFloat.random(in: -150 ... 150)
+                hearts[i].opacity = 0
+                hearts[i].scale = 0.3
+            }
+        }
+
+        // 完成回调
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            onComplete()
+        }
+    }
+
+    private func randomHeartColor() -> Color {
+        let colors: [Color] = [
+            .red,
+            .pink,
+            DesignSystem.Colors.Emotion.love,
+            .orange.opacity(0.8),
+            .purple.opacity(0.8)
+        ]
+        return colors.randomElement() ?? .red
+    }
+
+    private func randomHeartIcon() -> String {
+        let icons = ["heart.fill", "star.fill", "sparkle", "heart.circle.fill"]
+        return icons.randomElement() ?? "heart.fill"
+    }
+}
+
+struct HeartItem: Identifiable {
+    let id: Int
+    var x: CGFloat
+    var y: CGFloat
+    var size: CGFloat
+    var color: Color
+    var icon: String
+    var opacity: Double
+    var scale: CGFloat
+}
+
+// MARK: - 亲密度升级庆祝动画
+struct AffectionLevelUpAnimation: View {
+    @State private var showContent = false
+    @State private var showParticles = false
+    @State private var particles: [Particle] = []
+
+    let newLevel: Int
+    let onComplete: () -> Void
+
+    var body: some View {
+        ZStack {
+            // 背景遮罩
+            Color.black.opacity(0.6)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    onComplete()
+                }
+
+            // 粒子效果
+            if showParticles {
+                ForEach(particles) { particle in
+                    Circle()
+                        .fill(particle.color)
+                        .frame(width: particle.size, height: particle.size)
+                        .offset(x: particle.x, y: particle.y)
+                        .opacity(particle.opacity)
+                }
+            }
+
+            // 中央内容
+            VStack(spacing: 20) {
+                // 星星动画
+                ZStack {
+                    ForEach(0..<5) { i in
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 30))
+                            .foregroundColor(.yellow)
+                            .offset(x: CGFloat(i - 2) * 30, y: showContent ? 0 : -50)
+                            .opacity(showContent ? 1 : 0)
+                            .animation(
+                                .spring(response: 0.6, dampingFraction: 0.6)
+                                    .delay(Double(i) * 0.1),
+                                value: showContent
+                            )
+                    }
+                }
+
+                // 文字
+                VStack(spacing: 8) {
+                    Text("亲密度升级!")
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundColor(.white)
+
+                    Text("Lv.\(newLevel)")
+                        .font(.system(size: 48, weight: .heavy))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [DesignSystem.Colors.primary, DesignSystem.Colors.secondary],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                }
+                .scaleEffect(showContent ? 1 : 0.5)
+                .opacity(showContent ? 1 : 0)
+                .animation(.spring(response: 0.5, dampingFraction: 0.6), value: showContent)
+            }
+
+            // 底部提示
+            VStack {
+                Spacer()
+                Text("点击任意位置继续")
+                    .font(.caption)
+                    .foregroundColor(.white.opacity(0.7))
+                    .padding(.bottom, 50)
+                    .opacity(showContent ? 1 : 0)
+            }
+        }
+        .onAppear {
+            startAnimation()
+        }
+    }
+
+    private func startAnimation() {
+        // 初始化粒子
+        let colors: [Color] = [
+            DesignSystem.Colors.primary,
+            DesignSystem.Colors.secondary,
+            .yellow,
+            .pink,
+            .orange
+        ]
+
+        for _ in 0..<30 {
+            particles.append(Particle(
+                id: UUID(),
+                x: CGFloat.random(in: -150...150),
+                y: 0,
+                size: CGFloat.random(in: 8...16),
+                color: colors.randomElement() ?? .yellow,
+                opacity: 1
+            ))
+        }
+
+        // 粒子动画
+        DispatchQueue.main.async {
+            showParticles = true
+            withAnimation(.easeOut(duration: 1.5)) {
+                for i in 0..<particles.count {
+                    particles[i].x = CGFloat.random(in: -200...200)
+                    particles[i].y = CGFloat.random(in: -400...(-100))
+                    particles[i].opacity = 0
+                }
+            }
+        }
+
+        // 内容动画
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            showContent = true
+        }
+    }
+}
+
+struct Particle: Identifiable {
+    let id: UUID
+    var x: CGFloat
+    var y: CGFloat
+    var size: CGFloat
+    var color: Color
+    var opacity: Double
+}
+
+// MARK: - 庆祝动画展示视图
+struct CelebrationView: View {
+    enum CelebrationType {
+        case heartFly
+        case affectionLevelUp(Int)
+    }
+
+    let type: CelebrationType
+    let onComplete: () -> Void
+
+    var body: some View {
+        switch type {
+        case .heartFly:
+            HeartFlyAnimation(onComplete: onComplete)
+        case .affectionLevelUp(let level):
+            AffectionLevelUpAnimation(newLevel: level, onComplete: onComplete)
+        }
+    }
+}
+
+// MARK: - Preview
+

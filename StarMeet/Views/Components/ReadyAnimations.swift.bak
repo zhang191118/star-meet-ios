@@ -1,0 +1,361 @@
+import SwiftUI
+
+// MARK: - 角色卡片动画
+struct CharacterCardAnimation: View {
+    let character: AICharacter
+    @State private var isPressed = false
+    @State private var isAppeared = false
+    
+    var body: some View {
+        VStack(spacing: 8) {
+            // 头像
+            ZStack {
+                // 光晕背景
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [DesignSystem.Colors.primary.opacity(0.3), .clear],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: 50
+                        )
+                    )
+                    .frame(width: 80, height: 80)
+                
+                // 头像
+                if let avatar = character.avatar, let url = URL(string: avatar) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 30))
+                            .foregroundColor(.white)
+                    }
+                    .frame(width: 60, height: 60)
+                    .clipShape(Circle())
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 30))
+                        .foregroundColor(.white)
+                        .frame(width: 60, height: 60)
+                        .background(DesignSystem.Colors.primary.opacity(0.3))
+                        .clipShape(Circle())
+                }
+            }
+            .scaleEffect(isPressed ? 0.9 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isPressed)
+            
+            // 名称
+            Text(character.name)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.white)
+                .opacity(isAppeared ? 1 : 0)
+                .offset(y: isAppeared ? 0 : 10)
+        }
+        .scaleEffect(isAppeared ? 1 : 0.8)
+        .onAppear {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.1)) {
+                isAppeared = true
+            }
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !isPressed {
+                        isPressed = true
+                    }
+                }
+                .onEnded { _ in
+                    isPressed = false
+                }
+        )
+    }
+}
+
+// MARK: - 消息气泡动画
+struct AnimatedMessageBubble: View {
+    let message: Message
+    let isUser: Bool
+    @State private var isAppeared = false
+    
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            if isUser { Spacer() }
+            
+            Text(message.content)
+                .font(.system(size: 15))
+                .foregroundColor(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 18)
+                        .fill(
+                            isUser 
+                                ? LinearGradient(colors: [DesignSystem.Colors.primary, DesignSystem.Colors.secondary], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                : LinearGradient(colors: [.white.opacity(0.15), .white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
+                )
+                .scaleEffect(isAppeared ? 1 : 0.8)
+                .opacity(isAppeared ? 1 : 0)
+            
+            if !isUser { Spacer() }
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                isAppeared = true
+            }
+        }
+    }
+}
+
+// MARK: - 加载骨架动画
+struct SkeletonLoadingRow: View {
+    @State private var isAnimating = false
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(Color.white.opacity(0.1))
+                .frame(width: 50, height: 50)
+            
+            VStack(alignment: .leading, spacing: 8) {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.white.opacity(0.1))
+                    .frame(width: 150, height: 14)
+                
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.white.opacity(0.1))
+                    .frame(width: 200, height: 12)
+            }
+            
+            Spacer()
+        }
+        .padding(.horizontal)
+        .mask(
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [.clear, .white, .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .offset(x: isAnimating ? 400 : -400)
+        )
+        .onAppear {
+            withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) {
+                isAnimating = true
+            }
+        }
+    }
+}
+
+// MARK: - 点赞动画
+struct LikeAnimation: View {
+    @State private var isLiked = false
+    @State private var scale: CGFloat = 1.0
+    
+    var body: some View {
+        Button(action: {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+                isLiked.toggle()
+                scale = 1.3
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+                    scale = 1.0
+                }
+            }
+        }) {
+            Image(systemName: isLiked ? "heart.fill" : "heart")
+                .font(.system(size: 24))
+                .foregroundColor(isLiked ? .red : .white.opacity(0.6))
+                .scaleEffect(scale)
+        }
+    }
+}
+
+// MARK: - 抽卡按钮动画
+struct GachaButtonAnimation: View {
+    let action: () -> Void
+    @State private var isPressed = false
+    @State private var showParticles = false
+    
+    var body: some View {
+        Button(action: {
+            showParticles = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                showParticles = false
+            }
+            action()
+        }) {
+            ZStack {
+                // 背景
+                LinearGradient(
+                    colors: [DesignSystem.Colors.primary, DesignSystem.Colors.secondary],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .clipShape(Capsule())
+                
+                // 闪光效果
+                if showParticles {
+                    ForEach(0..<8, id: \.self) { index in
+                        Circle()
+                            .fill(Color.white.opacity(0.5))
+                            .frame(width: 10, height: 10)
+                            .offset(
+                                x: cos(Double(index) * .pi / 4) * 50,
+                                y: sin(Double(index) * .pi / 4) * 50
+                            )
+                            .opacity(showParticles ? 1 : 0)
+                    }
+                }
+                
+                Text("开始抽卡")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(.white)
+            }
+            .frame(width: 200, height: 56)
+            .scaleEffect(isPressed ? 0.95 : 1.0)
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    withAnimation(.easeInOut(duration: 0.1)) {
+                        isPressed = true
+                    }
+                }
+                .onEnded { _ in
+                    withAnimation(.easeInOut(duration: 0.1)) {
+                        isPressed = false
+                    }
+                }
+        )
+    }
+}
+
+// MARK: - Tab切换动画
+struct AnimatedTabBar: View {
+    @Binding var selectedTab: Int
+    let tabs: [(icon: String, title: String)]
+    
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<tabs.count, id: \.self) { index in
+                Button(action: {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        selectedTab = index
+                    }
+                }) {
+                    VStack(spacing: 4) {
+                        Image(systemName: selectedTab == index ? "\(tabs[index].icon).fill" : tabs[index].icon)
+                            .font(.system(size: 22))
+                            .foregroundColor(selectedTab == index ? DesignSystem.Colors.primary : .white.opacity(0.5))
+                        
+                        Text(tabs[index].title)
+                            .font(.system(size: 10))
+                            .foregroundColor(selectedTab == index ? DesignSystem.Colors.primary : .white.opacity(0.5))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .background(Color.black.opacity(0.5))
+    }
+}
+
+// MARK: - 下拉刷新动画
+struct RefreshAnimation: View {
+    let isRefreshing: Bool
+    @State private var rotation: Double = 0
+    
+    var body: some View {
+        ZStack {
+            if isRefreshing {
+                Circle()
+                    .stroke(DesignSystem.Colors.primary.opacity(0.3), lineWidth: 3)
+                    .frame(width: 30, height: 30)
+                
+                Circle()
+                    .trim(from: 0, to: 0.3)
+                    .stroke(DesignSystem.Colors.primary, lineWidth: 3)
+                    .frame(width: 30, height: 30)
+                    .rotationEffect(.degrees(rotation))
+            }
+        }
+        .onAppear {
+            if isRefreshing {
+                withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) {
+                    rotation = 360
+                }
+            }
+        }
+        .onChange(of: isRefreshing) { _, newValue in
+            if newValue {
+                withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) {
+                    rotation = 360
+                }
+            } else {
+                rotation = 0
+            }
+        }
+    }
+}
+
+// MARK: - 收藏动画
+struct FavoriteAnimation: View {
+    @State private var isFavorite = false
+    @State private var scale: CGFloat = 1.0
+    @State private var particles: [Bool] = Array(repeating: false, count: 6)
+    
+    var body: some View {
+        Button(action: {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+                isFavorite.toggle()
+                scale = 1.3
+            }
+            
+            // 粒子效果
+            for i in 0..<particles.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.05) {
+                    withAnimation(.easeOut(duration: 0.3)) {
+                        particles[i] = true
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        withAnimation {
+                            particles[i] = false
+                        }
+                    }
+                }
+            }
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+                    scale = 1.0
+                }
+            }
+        }) {
+            ZStack {
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 24))
+                    .foregroundColor(isFavorite ? .yellow : .white.opacity(0.6))
+                    .scaleEffect(scale)
+                
+                // 粒子
+                ForEach(0..<6, id: \.self) { index in
+                    if particles[index] {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 8))
+                            .foregroundColor(.yellow)
+                            .offset(
+                                x: cos(Double(index) * .pi / 3) * 20,
+                                y: sin(Double(index) * .pi / 3) * 20
+                            )
+                    }
+                }
+            }
+        }
+    }
+}
